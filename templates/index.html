@@ -1,0 +1,254 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PropScrape â€” Property Listings Web Scraper</title>
+  <meta name="description" content="Enter a public property listings URL to scrape, clean, inspect, and export titles, prices, and locations to CSV.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d5748'/%3E%3Cpath d='M7 15.5L16 8l9 7.5M9.5 14.5V24h13v-9.5M13.5 24v-5.5h5V24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5L12 3l9 7.5"></path>
+            <path d="M5 9.5V20h14V9.5"></path>
+            <path d="M9 20v-6h6v6"></path>
+          </svg>
+        </div>
+        <div>
+          <span class="brand-name">PropScrape</span>
+          <span class="brand-sub">Property Listings Web Scraper</span>
+        </div>
+      </div>
+      <div class="stack-meta">
+        <span>Python</span>
+        <span aria-hidden="true">Â·</span>
+        <span>BeautifulSoup4</span>
+        <span aria-hidden="true">Â·</span>
+        <span>Requests</span>
+        <span aria-hidden="true">Â·</span>
+        <span>CSV</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1>Extract clean property detials from any public URL.</h1>
+        <p class="hero-copy">
+          Paste a listings page URL below to automatically fetch titles, prices, and locations, remove duplicates, and export a spreadsheet-ready CSV.
+        </p>
+
+        <form id="scrape-form" class="search-panel" autocomplete="off">
+          <div class="url-row">
+            <label for="url-input" class="sr-only">Target website URL</label>
+            <div class="input-wrap">
+              <svg class="input-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="2" y1="12" x2="22" y2="12"></line>
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+              </svg>
+              <input
+                id="url-input"
+                type="text"
+                placeholder="https://example.com/properties"
+                spellcheck="false"
+              >
+            </div>
+            <button type="submit" id="fetch-btn" class="btn btn-primary">
+              <span class="btn-label">Fetch Listings</span>
+              <span class="btn-spinner" aria-hidden="true"></span>
+            </button>
+            <button type="button" id="sample-btn" class="btn btn-secondary">
+              Try Sample Page
+            </button>
+          </div>
+
+          <div class="panel-footer">
+            <button
+              type="button"
+              id="advanced-toggle"
+              class="text-toggle"
+              aria-expanded="false"
+              aria-controls="advanced-drawer"
+            >
+              <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+              Advanced Options (CSS Selectors &amp; Pagination)
+            </button>
+            <a href="/sample" target="_blank" rel="noopener" class="sample-link">
+              View demo HTML source â†—
+            </a>
+          </div>
+
+          <div id="advanced-drawer" class="advanced-drawer" hidden>
+            <div class="drawer-grid">
+              <fieldset class="field-group mode-group">
+                <legend>Extraction Mode</legend>
+                <label class="radio-option">
+                  <input type="radio" name="parse-mode" value="auto" checked>
+                  <span>Auto-Detect (Recommended)</span>
+                </label>
+                <label class="radio-option">
+                  <input type="radio" name="parse-mode" value="custom">
+                  <span>Custom CSS Selectors</span>
+                </label>
+              </fieldset>
+
+              <div class="field-group">
+                <label for="pages-input">Pages (use <code>{page}</code> in URL)</label>
+                <input id="pages-input" type="number" min="1" max="5" value="1">
+              </div>
+
+              <div class="field-group">
+                <label for="delay-input">Delay between pages (sec)</label>
+                <input id="delay-input" type="number" min="0.5" max="5" step="0.5" value="1.5">
+              </div>
+            </div>
+
+            <div id="selectors-grid" class="selectors-grid is-disabled">
+              <div class="field-group">
+                <label for="sel-card">Card Container</label>
+                <input id="sel-card" type="text" class="mono" value="{{ default_selectors.card }}">
+              </div>
+              <div class="field-group">
+                <label for="sel-title">Title</label>
+                <input id="sel-title" type="text" class="mono" value="{{ default_selectors.title }}">
+              </div>
+              <div class="field-group">
+                <label for="sel-price">Price</label>
+                <input id="sel-price" type="text" class="mono" value="{{ default_selectors.price }}">
+              </div>
+              <div class="field-group">
+                <label for="sel-location">Location</label>
+                <input id="sel-location" type="text" class="mono" value="{{ default_selectors.location }}">
+              </div>
+              <div class="field-group">
+                <label for="sel-link">Link</label>
+                <input id="sel-link" type="text" class="mono" value="{{ default_selectors.link }}">
+              </div>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <div id="status-banner" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+      <section id="results-section" class="results-section" hidden>
+        <div class="metrics-strip">
+          <div class="metric-item">
+            <span class="metric-label">Clean Listings</span>
+            <strong id="metric-total" class="metric-value">0</strong>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Average Price</span>
+            <strong id="metric-avg" class="metric-value">â€”</strong>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Unique Locations</span>
+            <strong id="metric-locations" class="metric-value">0</strong>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Data Cleaned</span>
+            <strong id="metric-cleaned" class="metric-value">0 removed</strong>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <label for="filter-input" class="sr-only">Filter listings</label>
+            <input
+              id="filter-input"
+              type="search"
+              class="filter-input"
+              placeholder="Filter by title or locationâ€¦"
+            >
+            <label for="sort-select" class="sr-only">Sort listings</label>
+            <select id="sort-select" class="sort-select">
+              <option value="default">Sort: Original order</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="title-asc">Title: A to Z</option>
+            </select>
+          </div>
+
+          <div class="toolbar-right">
+            <div class="view-switch" role="group" aria-label="View mode">
+              <button type="button" id="view-table-btn" class="switch-btn is-active">Table</button>
+              <button type="button" id="view-cards-btn" class="switch-btn">Cards</button>
+            </div>
+            <button type="button" id="preview-csv-btn" class="btn btn-outline">Preview CSV</button>
+            <a id="download-csv-btn" class="btn btn-primary" href="/api/download-csv" download="properties.csv">
+              Download CSV
+            </a>
+          </div>
+        </div>
+
+        <div id="table-container" class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Property Title</th>
+                <th>Price</th>
+                <th>Cleaned Numeric</th>
+                <th>Location</th>
+                <th>Link</th>
+              </tr>
+            </thead>
+            <tbody id="results-tbody"></tbody>
+          </table>
+        </div>
+
+        <div id="cards-container" class="cards-grid" hidden></div>
+        <p id="no-filter-matches" class="empty-filter" hidden>No listings match your filter.</p>
+      </section>
+
+      <section id="onboarding-section" class="onboarding">
+        <div class="step-card">
+          <span class="step-num">01</span>
+          <h2>Fetch</h2>
+          <p>Enter any static public listings URLâ€”or click <strong>Try Sample Page</strong> to test instantly without getting blocked by bot protection.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">02</span>
+          <h2>Clean</h2>
+          <p>The Python backend strips extra spaces, standardizes prices (including <code>Lakh</code> and <code>Cr</code>), skips incomplete cards, and removes duplicates.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">03</span>
+          <h2>Export</h2>
+          <p>Filter, sort, inspect as a table or property cards, preview the raw CSV output, and download <code>properties.csv</code> ready for Excel.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="csv-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="csv-modal-title">
+      <div class="modal-header">
+        <h2 id="csv-modal-title">CSV File Preview</h2>
+        <button type="button" id="close-modal-btn" class="icon-btn" aria-label="Close preview">âœ•</button>
+      </div>
+      <pre id="csv-preview-code" class="csv-code"></pre>
+      <div class="modal-footer">
+        <button type="button" id="copy-csv-btn" class="btn btn-outline">Copy CSV</button>
+        <a id="modal-download-btn" class="btn btn-primary" href="/api/download-csv" download="properties.csv">Download CSV</a>
+      </div>
+    </div>
+  </div>
+
+  <form id="csv-export-form" method="POST" action="/api/export-csv" hidden>
+    <input type="hidden" name="listings_json" id="csv-export-input">
+  </form>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
